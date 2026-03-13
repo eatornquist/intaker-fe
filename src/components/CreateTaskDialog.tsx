@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -6,11 +6,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -18,20 +18,25 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Loader2 } from "lucide-react";
-import { createTask, type TaskDto, type TeamMemberDto, type ErrorResponse } from "@/lib/api";
-import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/contexts/AuthContext";
+} from '@/components/ui/select'
+import { Loader2 } from 'lucide-react'
+import {
+  createTask,
+  type TaskDto,
+  type TeamMemberDto,
+  type ErrorResponse,
+} from '@/lib/api'
+import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
 
 interface CreateTaskDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  sprintId: string;
-  statusKey: string;
-  members: TeamMemberDto[];
-  currentUserId: string;
-  onCreated: (task: TaskDto) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  sprintId: string
+  statusKey: string
+  members: TeamMemberDto[]
+  currentUserId: string
+  onCreated: (task: TaskDto) => void
 }
 
 export function CreateTaskDialog({
@@ -43,49 +48,65 @@ export function CreateTaskDialog({
   currentUserId,
   onCreated,
 }: CreateTaskDialogProps) {
-  const { toast } = useToast();
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
-  const [saving, setSaving] = useState(false);
+  const { toast } = useToast()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+  const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
-    title: "",
-    description: "",
+    title: '',
+    description: '',
     assigneeId: currentUserId,
-  });
+    priority: 'Medium',
+    type: '',
+  })
 
   // Preselect current user if they're in the team or are an admin
   useEffect(() => {
     if (open) {
-      const isMember = members.some((m) => m.id === currentUserId);
-      setForm({ title: "", description: "", assigneeId: (isMember || isAdmin) ? currentUserId : "" });
+      const isMember = members.some((m) => m.id === currentUserId)
+      setForm({
+        title: '',
+        description: '',
+        assigneeId: isMember || isAdmin ? currentUserId : '',
+        priority: 'Medium',
+        type: '',
+      })
     }
-  }, [open, currentUserId, members, isAdmin]);
+  }, [open, currentUserId, members, isAdmin])
 
   const handleCreate = async () => {
-    if (!form.title.trim()) return;
-    setSaving(true);
+    if (!form.title.trim()) return
+    setSaving(true)
     try {
       const task = await createTask({
         title: form.title.trim(),
         description: form.description.trim() || null,
         assigneeId: form.assigneeId || null,
         sprintId,
-      });
-      toast({ title: "Task created" });
-      onCreated(task);
-      onOpenChange(false);
-      setForm({ title: "", description: "", assigneeId: currentUserId });
+        priority: form.priority,
+        type: form.type,
+      })
+      toast({ title: 'Task created' })
+      onCreated(task)
+      onOpenChange(false)
+      setForm({
+        title: '',
+        description: '',
+        assigneeId: currentUserId,
+        priority: 'Medium',
+        type: '',
+      })
     } catch (err) {
-      const apiErr = err as ErrorResponse;
+      const apiErr = err as ErrorResponse
       toast({
-        variant: "destructive",
-        title: "Failed to create task",
-        description: apiErr.message || "Please try again.",
-      });
+        variant: 'destructive',
+        title: 'Failed to create task',
+        description: apiErr.message || 'Please try again.',
+      })
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -102,7 +123,9 @@ export function CreateTaskDialog({
               placeholder="Task title"
               maxLength={200}
               value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, title: e.target.value }))
+              }
             />
           </div>
           <div className="space-y-2">
@@ -112,20 +135,30 @@ export function CreateTaskDialog({
               placeholder="Optional description"
               maxLength={2000}
               value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, description: e.target.value }))
+              }
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="task-assignee">Assignee</Label>
             <Select
-              value={form.assigneeId || "__none__"}
-              onValueChange={(val) => setForm((f) => ({ ...f, assigneeId: val === "__none__" ? "" : val }))}
+              value={form.assigneeId || '__none__'}
+              onValueChange={(val) =>
+                setForm((f) => ({
+                  ...f,
+                  assigneeId: val === '__none__' ? '' : val,
+                }))
+              }
             >
               <SelectTrigger id="task-assignee">
                 <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__" className="text-muted-foreground italic">
+                <SelectItem
+                  value="__none__"
+                  className="text-muted-foreground italic"
+                >
                   — Unassigned —
                 </SelectItem>
                 <SelectSeparator />
@@ -137,17 +170,60 @@ export function CreateTaskDialog({
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="task-type">Type</Label>
+            <Select
+              value={form.type}
+              onValueChange={(val) => setForm((f) => ({ ...f, type: val }))}
+            >
+              <SelectTrigger id="task-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {['Bug', 'Feature', 'Story'].map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="task-priority">Priority</Label>
+            <Select
+              value={form.priority}
+              onValueChange={(val) => setForm((f) => ({ ...f, priority: val }))}
+            >
+              <SelectTrigger id="task-priority">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {['Urgent', 'High', 'Medium', 'Low'].map((p) => (
+                  <SelectItem key={p} value={p}>
+                    {p}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+          >
             Cancel
           </Button>
-          <Button onClick={handleCreate} disabled={saving || !form.title.trim()}>
+          <Button
+            onClick={handleCreate}
+            disabled={saving || !form.title.trim()}
+          >
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
             Create
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

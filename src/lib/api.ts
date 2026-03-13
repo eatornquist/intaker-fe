@@ -112,6 +112,8 @@ export interface BoardTaskDto {
   title: string
   assigneeId: string | null
   assigneeName: string | null
+  priority: string | null
+  type: string | null
 }
 
 export interface SprintBoardDto {
@@ -172,6 +174,8 @@ export interface TaskDto {
   status: string
   assigneeId: string | null
   assigneeName: string | null
+  priority: string | null
+  type: string | null
   sprintId: string
   createdByUserId: string
   createdAtUtc: string
@@ -185,6 +189,8 @@ export async function createTask(data: {
   description?: string | null
   assigneeId?: string | null
   sprintId: string
+  priority?: string
+  type?: string
 }): Promise<TaskDto> {
   return apiRequest<TaskDto>('/api/Tasks', {
     method: 'POST',
@@ -202,6 +208,8 @@ export async function updateTask(
     title: string
     description?: string | null
     assigneeId?: string | null
+    priority?: string
+    type?: string
   },
 ): Promise<TaskDto> {
   return apiRequest<TaskDto>(`/api/Tasks/${id}`, {

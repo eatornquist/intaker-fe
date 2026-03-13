@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -6,7 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,11 +17,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -29,9 +29,9 @@ import {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+} from '@/components/ui/select'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Loader2, Pencil, Trash2 } from 'lucide-react'
 import {
   getTask,
   updateTask,
@@ -39,26 +39,26 @@ import {
   type TaskDto,
   type TeamMemberDto,
   type ErrorResponse,
-} from "@/lib/api";
-import { useToast } from "@/hooks/use-toast";
+} from '@/lib/api'
+import { useToast } from '@/hooks/use-toast'
 
 function getInitials(name: string | null): string {
-  if (!name) return "?";
+  if (!name) return '?'
   return name
-    .split(" ")
+    .split(' ')
     .map((n) => n[0])
-    .join("")
+    .join('')
     .toUpperCase()
-    .slice(0, 2);
+    .slice(0, 2)
 }
 
 interface TaskDetailDialogProps {
-  taskId: string | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  members: TeamMemberDto[];
-  onUpdated: () => void;
-  onDeleted: (taskId: string) => void;
+  taskId: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  members: TeamMemberDto[]
+  onUpdated: () => void
+  onDeleted: (taskId: string) => void
 }
 
 export function TaskDetailDialog({
@@ -69,99 +69,109 @@ export function TaskDetailDialog({
   onUpdated,
   onDeleted,
 }: TaskDetailDialogProps) {
-  const { toast } = useToast();
-  const [task, setTask] = useState<TaskDto | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [form, setForm] = useState({ title: "", description: "", assigneeId: "" });
+  const { toast } = useToast()
+  const [task, setTask] = useState<TaskDto | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    assigneeId: '',
+    priority: '',
+    type: '',
+  })
 
   useEffect(() => {
     if (!taskId || !open) {
-      setTask(null);
-      setEditing(false);
-      return;
+      setTask(null)
+      setEditing(false)
+      return
     }
-    setLoading(true);
+    setLoading(true)
     getTask(taskId)
       .then((t) => {
-        setTask(t);
+        setTask(t)
         setForm({
           title: t.title,
-          description: t.description || "",
-          assigneeId: t.assigneeId || "",
-        });
+          description: t.description || '',
+          assigneeId: t.assigneeId || '',
+          priority: t.priority || '',
+          type: t.type || '',
+        })
       })
       .catch((err) => {
-        const apiErr = err as ErrorResponse;
+        const apiErr = err as ErrorResponse
         toast({
-          variant: "destructive",
-          title: "Failed to load task",
-          description: apiErr.message || "Please try again.",
-        });
-        onOpenChange(false);
+          variant: 'destructive',
+          title: 'Failed to load task',
+          description: apiErr.message || 'Please try again.',
+        })
+        onOpenChange(false)
       })
-      .finally(() => setLoading(false));
-  }, [taskId, open]);
+      .finally(() => setLoading(false))
+  }, [taskId, open])
 
   const handleSave = async () => {
-    if (!taskId || !form.title.trim()) return;
-    setSaving(true);
+    if (!taskId || !form.title.trim()) return
+    setSaving(true)
     try {
       const updated = await updateTask(taskId, {
         title: form.title.trim(),
         description: form.description.trim() || null,
         assigneeId: form.assigneeId || null,
-      });
-      setTask(updated);
-      setEditing(false);
-      toast({ title: "Task updated" });
-      onUpdated();
+        priority: form.priority || null,
+        type: form.type || null,
+      })
+      setTask(updated)
+      setEditing(false)
+      toast({ title: 'Task updated' })
+      onUpdated()
     } catch (err) {
-      const apiErr = err as ErrorResponse;
+      const apiErr = err as ErrorResponse
       toast({
-        variant: "destructive",
-        title: "Failed to update task",
-        description: apiErr.message || "Please try again.",
-      });
+        variant: 'destructive',
+        title: 'Failed to update task',
+        description: apiErr.message || 'Please try again.',
+      })
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
-  };
+  }
 
   const handleDelete = async () => {
-    if (!taskId) return;
-    setDeleting(true);
+    if (!taskId) return
+    setDeleting(true)
     try {
-      await deleteTask(taskId);
-      toast({ title: "Task deleted" });
-      onDeleted(taskId);
-      onOpenChange(false);
+      await deleteTask(taskId)
+      toast({ title: 'Task deleted' })
+      onDeleted(taskId)
+      onOpenChange(false)
     } catch (err) {
-      const apiErr = err as ErrorResponse;
+      const apiErr = err as ErrorResponse
       toast({
-        variant: "destructive",
-        title: "Failed to delete task",
-        description: apiErr.message || "Please try again.",
-      });
+        variant: 'destructive',
+        title: 'Failed to delete task',
+        description: apiErr.message || 'Please try again.',
+      })
     } finally {
-      setDeleting(false);
+      setDeleting(false)
     }
-  };
+  }
 
   const assignee = task?.assigneeId
     ? members.find((m) => m.id === task.assigneeId)
-    : null;
+    : null
 
   const statusLabel =
-    task?.status === "ToDo" || task?.status === "0"
-      ? "To Do"
-      : task?.status === "InProgress" || task?.status === "1"
-      ? "In Progress"
-      : task?.status === "Done" || task?.status === "2"
-      ? "Done"
-      : task?.status || "—";
+    task?.status === 'ToDo' || task?.status === '0'
+      ? 'To Do'
+      : task?.status === 'InProgress' || task?.status === '1'
+        ? 'In Progress'
+        : task?.status === 'Done' || task?.status === '2'
+          ? 'Done'
+          : task?.status || '—'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -183,7 +193,9 @@ export function TaskDetailDialog({
                   id="edit-task-title"
                   maxLength={200}
                   value={form.title}
-                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, title: e.target.value }))
+                  }
                 />
               </div>
               <div className="space-y-2">
@@ -192,22 +204,30 @@ export function TaskDetailDialog({
                   id="edit-task-desc"
                   maxLength={2000}
                   value={form.description}
-                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, description: e.target.value }))
+                  }
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-task-assignee">Assignee</Label>
                 <Select
-                  value={form.assigneeId || "__none__"}
+                  value={form.assigneeId || '__none__'}
                   onValueChange={(val) =>
-                    setForm((f) => ({ ...f, assigneeId: val === "__none__" ? "" : val }))
+                    setForm((f) => ({
+                      ...f,
+                      assigneeId: val === '__none__' ? '' : val,
+                    }))
                   }
                 >
                   <SelectTrigger id="edit-task-assignee">
                     <SelectValue placeholder="Unassigned" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__" className="text-muted-foreground italic">
+                    <SelectItem
+                      value="__none__"
+                      className="text-muted-foreground italic"
+                    >
                       — Unassigned —
                     </SelectItem>
                     <SelectSeparator />
@@ -219,23 +239,66 @@ export function TaskDetailDialog({
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="task-type">Type</Label>
+                <Select
+                  value={form.type}
+                  onValueChange={(val) => setForm((f) => ({ ...f, type: val }))}
+                >
+                  <SelectTrigger id="task-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {['Bug', 'Feature', 'Story'].map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="task-priority">Priority</Label>
+                <Select
+                  value={form.priority}
+                  onValueChange={(val) =>
+                    setForm((f) => ({ ...f, priority: val }))
+                  }
+                >
+                  <SelectTrigger id="task-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {['Urgent', 'High', 'Medium', 'Low'].map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => {
-                  setEditing(false);
+                  setEditing(false)
                   setForm({
                     title: task.title,
-                    description: task.description || "",
-                    assigneeId: task.assigneeId || "",
-                  });
+                    description: task.description || '',
+                    assigneeId: task.assigneeId || '',
+                    priority: task.priority || '',
+                    type: task.type || '',
+                  })
                 }}
                 disabled={saving}
               >
                 Cancel
               </Button>
-              <Button onClick={handleSave} disabled={saving || !form.title.trim()}>
+              <Button
+                onClick={handleSave}
+                disabled={saving || !form.title.trim()}
+              >
                 {saving && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
                 Save
               </Button>
@@ -250,24 +313,34 @@ export function TaskDetailDialog({
             <div className="space-y-4 py-2">
               {task.description && (
                 <div>
-                  <p className="text-sm font-medium text-muted-foreground mb-1">Description</p>
+                  <p className="text-sm font-medium text-muted-foreground mb-1">
+                    Description
+                  </p>
                   <div className="max-h-48 overflow-y-auto pr-1">
-                    <p className="text-sm whitespace-pre-wrap">{task.description}</p>
+                    <p className="text-sm whitespace-pre-wrap">
+                      {task.description}
+                    </p>
                   </div>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <p className="font-medium text-muted-foreground mb-1">Status</p>
+                  <p className="font-medium text-muted-foreground mb-1">
+                    Status
+                  </p>
                   <p>{statusLabel}</p>
                 </div>
                 <div>
-                  <p className="font-medium text-muted-foreground mb-1">Assignee</p>
+                  <p className="font-medium text-muted-foreground mb-1">
+                    Assignee
+                  </p>
                   {assignee ? (
                     <div className="flex items-center gap-1.5">
                       <Avatar className="h-5 w-5">
                         <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
-                          {getInitials(`${assignee.firstName} ${assignee.lastName}`)}
+                          {getInitials(
+                            `${assignee.firstName} ${assignee.lastName}`,
+                          )}
                         </AvatarFallback>
                       </Avatar>
                       <span>
@@ -277,16 +350,48 @@ export function TaskDetailDialog({
                   ) : task.assigneeName ? (
                     <span>{task.assigneeName}</span>
                   ) : (
-                    <span className="text-muted-foreground italic">Unassigned</span>
+                    <span className="text-muted-foreground italic">
+                      Unassigned
+                    </span>
                   )}
                 </div>
                 <div>
-                  <p className="font-medium text-muted-foreground mb-1">Created</p>
+                  <p className="font-medium text-muted-foreground mb-1">Type</p>
+                  {task.type ? (
+                    <div className="flex items-center gap-1.5">
+                      <span>{task.type}</span>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      Type not set
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <p className="font-medium text-muted-foreground mb-1">
+                    Priority
+                  </p>
+                  {task.priority ? (
+                    <div className="flex items-center gap-1.5">
+                      <span>{task.priority}</span>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      Priority not set
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <p className="font-medium text-muted-foreground mb-1">
+                    Created
+                  </p>
                   <p>{new Date(task.createdAtUtc).toLocaleString()}</p>
                 </div>
                 {task.updatedAtUtc && (
                   <div>
-                    <p className="font-medium text-muted-foreground mb-1">Updated</p>
+                    <p className="font-medium text-muted-foreground mb-1">
+                      Updated
+                    </p>
                     <p>{new Date(task.updatedAtUtc).toLocaleString()}</p>
                   </div>
                 )}
@@ -295,7 +400,12 @@ export function TaskDetailDialog({
             <DialogFooter className="gap-2 sm:gap-0">
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm" className="gap-1.5" disabled={deleting}>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={deleting}
+                  >
                     <Trash2 className="h-4 w-4" />
                     Delete
                   </Button>
@@ -309,14 +419,24 @@ export function TaskDetailDialog({
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                      {deleting && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
+                    <AlertDialogAction
+                      onClick={handleDelete}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                      {deleting && (
+                        <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                      )}
                       Delete
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditing(true)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => setEditing(true)}
+              >
                 <Pencil className="h-4 w-4" />
                 Edit
               </Button>
@@ -325,5 +445,5 @@ export function TaskDetailDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
+  )
 }
