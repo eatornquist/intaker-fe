@@ -102,6 +102,13 @@ const PRIORITY_CONFIG: Record<string, { symbol: string; className: string }> = {
   Urgent: { symbol: '!!!', className: 'text-red-500' },
 }
 
+const PRIORITY_ORDER: Record<string, number> = {
+  Urgent: 0,
+  High: 1,
+  Medium: 2,
+  Low: 3,
+}
+
 const TASK_TYPE_CONFIG: Record<string, { label: string; className: string }> = {
   Bug: { label: 'Bug', className: 'bg-red-100 text-red-700' },
   Feature: { label: 'Feature', className: 'bg-blue-100 text-blue-700' },
@@ -437,10 +444,26 @@ const Dashboard = () => {
         destTasks.splice(destIndex, 0, task)
       }
 
+      // Sort destination column by priority after every drop
+      const sortByPriority = (tasks: BoardTaskDto[]) =>
+        tasks.sort((a, b) => {
+          const aOrder =
+            a.priority != null ? (PRIORITY_ORDER[a.priority] ?? 4) : 4
+          const bOrder =
+            b.priority != null ? (PRIORITY_ORDER[b.priority] ?? 4) : 4
+          return aOrder - bOrder
+        })
+
+      if (sourceKey === destKey) {
+        sortByPriority(sourceTasks)
+      } else {
+        sortByPriority(destTasks)
+      }
+
       const updated: SprintBoardDto = {
         ...board,
         [sourceKey]: sourceTasks,
-        ...(sourceKey !== destKey ? { [destKey]: destTasks } : {}),
+        ...(sourceKey === destKey ? {} : { [destKey]: destTasks }),
       }
       setBoard(updated)
 
