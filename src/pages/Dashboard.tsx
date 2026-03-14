@@ -40,7 +40,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Plus, Loader2, Pencil } from 'lucide-react'
+import { Plus, Loader2, Pencil, X, ArrowRight } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import {
   DragDropContext,
@@ -127,8 +127,17 @@ function getInitials(name: string | null): string {
 
 const TaskCard = React.forwardRef<
   HTMLDivElement,
-  { task: BoardTaskDto; index: number; onClick: () => void }
->(function TaskCard({ task, index, onClick }, _ref) {
+  {
+    task: BoardTaskDto
+    index: number
+    onClick: () => void
+    isSelected: boolean
+    onToggleSelect: () => void
+  }
+>(function TaskCard(
+  { task, index, onClick, isSelected, onToggleSelect },
+  _ref,
+) {
   return (
     <Draggable draggableId={task.id} index={index}>
       {(provided, snapshot) => (
@@ -136,17 +145,32 @@ const TaskCard = React.forwardRef<
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
+          className="relative group"
         >
+          <input
+            type="checkbox"
+            checked={isSelected}
+            className={`absolute top-2.5 right-2 z-10 cursor-pointer transition-opacity ${
+              isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            }`}
+            onChange={(e) => {
+              e.stopPropagation()
+              onToggleSelect()
+            }}
+            onClick={(e) => e.stopPropagation()}
+          />
           <Card
             className={`shadow-sm transition-shadow cursor-pointer ${
               snapshot.isDragging
                 ? 'shadow-lg ring-2 ring-primary/30'
-                : 'hover:shadow-md'
+                : isSelected
+                  ? 'ring-2 ring-primary shadow-md'
+                  : 'hover:shadow-md'
             }`}
             onClick={onClick}
           >
             <CardContent className="p-3">
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
                 <p className="text-sm font-medium leading-snug">{task.title}</p>
                 {task.type && TASK_TYPE_CONFIG[task.type] && (
                   <span
@@ -195,13 +219,17 @@ function BoardColumn({
   title,
   statusKey,
   tasks,
+  selectedTaskIds,
   onTaskClick,
+  onToggleSelect,
   onAddTask,
 }: {
   title: string
   statusKey: string
   tasks: BoardTaskDto[]
+  selectedTaskIds: Set<string>
   onTaskClick: (taskId: string) => void
+  onToggleSelect: (taskId: string) => void
   onAddTask: () => void
 }) {
   return (
@@ -244,6 +272,8 @@ function BoardColumn({
                   task={task}
                   index={index}
                   onClick={() => onTaskClick(task.id)}
+                  isSelected={selectedTaskIds.has(task.id)}
+                  onToggleSelect={() => onToggleSelect(task.id)}
                 />
               ))
             )}
@@ -295,6 +325,21 @@ const Dashboard = () => {
   const [viewTaskId, setViewTaskId] = useState<string | null>(null)
   const [viewTaskOpen, setViewTaskOpen] = useState(false)
 
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set())
+  const [bulkMoveTarget, setBulkMoveTarget] = useState<string>('')
+
+  const toggleTaskSelection = useCallback((taskId: string) => {
+    setSelectedTaskIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(taskId)) {
+        next.delete(taskId)
+      } else {
+        next.add(taskId)
+      }
+      return next
+    })
+  }, [])
+
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
 
@@ -341,6 +386,12 @@ const Dashboard = () => {
 
     return () => clearInterval(interval)
   }, [toast])
+
+  // Clear selection when sprint changes
+  useEffect(() => {
+    setSelectedTaskIds(new Set())
+    setBulkMoveTarget('')
+  }, [selectedSprintId])
 
   // Fetch board when sprint changes
   const fetchBoard = useCallback(async () => {
@@ -631,6 +682,63 @@ const Dashboard = () => {
     })
     setEditOpen(true)
   }
+
+  const handleBulkMove = useCallback(async () => {
+    if (!board || !bulkMoveTarget || selectedTaskIds.size === 0) return
+    const newStatus = STATUS_MAP[bulkMoveTarget].value
+    const ids = Array.from(selectedTaskIds)
+
+    // Optimistic update: move all selected tasks to target column
+    const colKeys = ['toDo', 'inProgress', 'done'] as const
+    const prevBoard = { ...board }
+    const next = { ...board }
+    const movedTasks: BoardTaskDto[] = []
+
+    for (const col of colKeys) {
+      const remaining = (next[col] || []).filter((t) => {
+        if (ids.includes(t.id)) {
+          movedTasks.push(t)
+          return false
+        }
+        return true
+      })
+      next[col] = remaining
+    }
+
+    const sortByPriority = (tasks: BoardTaskDto[]) =>
+      [...tasks].sort((a, b) => {
+        const aOrder =
+          a.priority != null ? (PRIORITY_ORDER[a.priority] ?? 4) : 4
+        const bOrder =
+          b.priority != null ? (PRIORITY_ORDER[b.priority] ?? 4) : 4
+        return aOrder - bOrder
+      })
+
+    const targetCol = bulkMoveTarget as keyof Pick<
+      SprintBoardDto,
+      'toDo' | 'inProgress' | 'done'
+    >
+    next[targetCol] = sortByPriority([
+      ...(next[targetCol] || []),
+      ...movedTasks,
+    ])
+    setBoard(next)
+    setSelectedTaskIds(new Set())
+    setBulkMoveTarget('')
+
+    const results = await Promise.allSettled(
+      ids.map((id) => updateTaskStatus(id, newStatus)),
+    )
+    const failed = results.filter((r) => r.status === 'rejected').length
+    if (failed > 0) {
+      setBoard(prevBoard)
+      toast({
+        variant: 'destructive',
+        title: `Failed to move ${failed} task${failed > 1 ? 's' : ''}`,
+        description: 'Please try again.',
+      })
+    }
+  }, [board, bulkMoveTarget, selectedTaskIds, toast])
 
   const handleAddTask = (statusKey: string) => {
     setCreateTaskColumn(statusKey)
@@ -1011,6 +1119,49 @@ const Dashboard = () => {
         </div>
       )}
 
+      {/* Bulk move toolbar */}
+      {selectedTaskIds.size > 0 && (
+        <div className="px-6 py-2 border-b bg-primary/5 flex items-center gap-3">
+          <span className="text-sm font-medium">
+            {selectedTaskIds.size} task{selectedTaskIds.size > 1 ? 's' : ''}{' '}
+            selected
+          </span>
+          <Select value={bulkMoveTarget} onValueChange={setBulkMoveTarget}>
+            <SelectTrigger className="w-[160px] h-8 text-xs">
+              <SelectValue placeholder="Move to…" />
+            </SelectTrigger>
+            <SelectContent>
+              {COLUMNS.map(({ statusKey }) => (
+                <SelectItem key={statusKey} value={statusKey}>
+                  {STATUS_MAP[statusKey].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            className="h-8 gap-1.5"
+            disabled={!bulkMoveTarget}
+            onClick={handleBulkMove}
+          >
+            <ArrowRight className="h-3.5 w-3.5" />
+            Move
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 gap-1.5 ml-auto"
+            onClick={() => {
+              setSelectedTaskIds(new Set())
+              setBulkMoveTarget('')
+            }}
+          >
+            <X className="h-3.5 w-3.5" />
+            Clear selection
+          </Button>
+        </div>
+      )}
+
       {/* Board */}
       <div className="flex-1 p-6 overflow-x-auto">
         {loadingBoard ? (
@@ -1042,10 +1193,12 @@ const Dashboard = () => {
                   title={STATUS_MAP[statusKey].label}
                   statusKey={statusKey}
                   tasks={board[key] || []}
+                  selectedTaskIds={selectedTaskIds}
                   onTaskClick={(taskId) => {
                     setViewTaskId(taskId)
                     setViewTaskOpen(true)
                   }}
+                  onToggleSelect={toggleTaskSelection}
                   onAddTask={() => handleAddTask(statusKey)}
                 />
               ))}
