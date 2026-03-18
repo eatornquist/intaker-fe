@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Separator } from '@/components/ui/separator'
 import { Loader2, Pencil, Trash2 } from 'lucide-react'
 import {
   getTask,
@@ -41,6 +42,7 @@ import {
   type ErrorResponse,
 } from '@/lib/api'
 import { useToast } from '@/hooks/use-toast'
+import { TaskComments } from '@/components/TaskComments'
 
 function getInitials(name: string | null): string {
   if (!name) return '?'
@@ -57,8 +59,11 @@ interface TaskDetailDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   members: TeamMemberDto[]
+  currentUserId: string
+  isAdmin: boolean
   onUpdated: () => void
   onDeleted: (taskId: string) => void
+  onCommentCountChanged?: (taskId: string, count: number) => void
 }
 
 export function TaskDetailDialog({
@@ -66,8 +71,11 @@ export function TaskDetailDialog({
   open,
   onOpenChange,
   members,
+  currentUserId,
+  isAdmin,
   onUpdated,
   onDeleted,
+  onCommentCountChanged,
 }: TaskDetailDialogProps) {
   const { toast } = useToast()
   const [task, setTask] = useState<TaskDto | null>(null)
@@ -178,7 +186,7 @@ export function TaskDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -488,6 +496,15 @@ export function TaskDetailDialog({
                 Edit
               </Button>
             </DialogFooter>
+            <Separator className="my-4" />
+            <TaskComments
+              taskId={task.id}
+              currentUserId={currentUserId}
+              isAdmin={isAdmin}
+              onCountChanged={(count) =>
+                onCommentCountChanged?.(task.id, count)
+              }
+            />
           </>
         )}
       </DialogContent>

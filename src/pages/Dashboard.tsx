@@ -52,7 +52,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Plus, Loader2, Pencil, X, ArrowRight, Trash2 } from 'lucide-react'
+import {
+  Plus,
+  Loader2,
+  Pencil,
+  X,
+  ArrowRight,
+  Trash2,
+  MessageSquare,
+} from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import {
   DragDropContext,
@@ -212,6 +220,15 @@ const TaskCard = React.forwardRef<
                   </span>
                 )}
                 <div className="ml-auto flex items-center gap-1.5">
+                  {task.commentCount > 0 && (
+                    <span
+                      className="flex items-center gap-0.5 text-xs text-muted-foreground"
+                      title={`${task.commentCount} comment${task.commentCount !== 1 ? 's' : ''}`}
+                    >
+                      <MessageSquare className="h-3 w-3" />
+                      {task.commentCount}
+                    </span>
+                  )}
                   {task.storyPoints != null && (
                     <span
                       className="text-xs font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700"
@@ -838,6 +855,25 @@ const Dashboard = () => {
     fetchBoard()
   }
 
+  const handleCommentCountChanged = useCallback(
+    (taskId: string, count: number) => {
+      setBoard((prev) => {
+        if (!prev) return prev
+        const update = (tasks: BoardTaskDto[]) =>
+          tasks.map((t) =>
+            t.id === taskId ? { ...t, commentCount: count } : t,
+          )
+        return {
+          ...prev,
+          toDo: update(prev.toDo),
+          inProgress: update(prev.inProgress),
+          done: update(prev.done),
+        }
+      })
+    },
+    [],
+  )
+
   const handleTaskDeleted = () => {
     fetchBoard()
     getSprints()
@@ -1357,8 +1393,11 @@ const Dashboard = () => {
         open={viewTaskOpen}
         onOpenChange={setViewTaskOpen}
         members={members}
+        currentUserId={user?.userId || ''}
+        isAdmin={isAdmin}
         onUpdated={handleTaskUpdated}
         onDeleted={handleTaskDeleted}
+        onCommentCountChanged={handleCommentCountChanged}
       />
 
       {/* Delete confirmation dialog */}
