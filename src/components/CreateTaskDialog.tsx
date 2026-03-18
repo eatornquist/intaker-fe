@@ -58,6 +58,7 @@ export function CreateTaskDialog({
     assigneeId: currentUserId,
     priority: 'Medium',
     type: '',
+    storyPoints: '',
   })
 
   // Preselect current user if they're in the team or are an admin
@@ -70,6 +71,7 @@ export function CreateTaskDialog({
         assigneeId: isMember || isAdmin ? currentUserId : '',
         priority: 'Medium',
         type: '',
+        storyPoints: '',
       })
     }
   }, [open, currentUserId, members, isAdmin])
@@ -85,6 +87,7 @@ export function CreateTaskDialog({
         sprintId,
         priority: form.priority,
         type: form.type,
+        storyPoints: form.storyPoints ? Number(form.storyPoints) : null,
       })
       toast({ title: 'Task created' })
       onCreated(task)
@@ -95,6 +98,7 @@ export function CreateTaskDialog({
         assigneeId: currentUserId,
         priority: 'Medium',
         type: '',
+        storyPoints: '',
       })
     } catch (err) {
       const apiErr = err as ErrorResponse
@@ -201,6 +205,36 @@ export function CreateTaskDialog({
                 {['Urgent', 'High', 'Medium', 'Low'].map((p) => (
                   <SelectItem key={p} value={p}>
                     {p}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="task-story-points">Story Points</Label>
+            <Select
+              value={form.storyPoints || '__none__'}
+              onValueChange={(val) =>
+                setForm((f) => ({
+                  ...f,
+                  storyPoints: val === '__none__' ? '' : val,
+                }))
+              }
+            >
+              <SelectTrigger id="task-story-points">
+                <SelectValue placeholder="None" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  value="__none__"
+                  className="text-muted-foreground italic"
+                >
+                  — None —
+                </SelectItem>
+                <SelectSeparator />
+                {[1, 2, 3, 5, 8, 13, 20].map((pts) => (
+                  <SelectItem key={pts} value={String(pts)}>
+                    {pts}
                   </SelectItem>
                 ))}
               </SelectContent>

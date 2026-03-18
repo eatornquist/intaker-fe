@@ -16,6 +16,7 @@ import {
   type TeamDto,
   type TeamMemberDto,
   deleteSprint,
+  deleteTask,
 } from '@/lib/api'
 import {
   Select,
@@ -28,6 +29,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Progress } from '@/components/ui/progress'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -40,7 +42,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Plus, Loader2, Pencil, X, ArrowRight } from 'lucide-react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Plus, Loader2, Pencil, X, ArrowRight, Trash2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import {
   DragDropContext,
@@ -50,6 +62,7 @@ import {
 } from '@hello-pangea/dnd'
 import { CreateTaskDialog } from '@/components/CreateTaskDialog'
 import { TaskDetailDialog } from '@/components/TaskDetailDialog'
+import { useHotkeys } from 'react-hotkeys-hook'
 
 function toDateInput(date: Date): string {
   return date.toISOString().split('T')[0]
@@ -198,14 +211,24 @@ const TaskCard = React.forwardRef<
                     Unassigned
                   </span>
                 )}
-                {task.priority && PRIORITY_CONFIG[task.priority] && (
-                  <span
-                    className={`text-xs font-bold ml-auto ${PRIORITY_CONFIG[task.priority].className}`}
-                    title={task.priority}
-                  >
-                    {PRIORITY_CONFIG[task.priority].symbol}
-                  </span>
-                )}
+                <div className="ml-auto flex items-center gap-1.5">
+                  {task.storyPoints != null && (
+                    <span
+                      className="text-xs font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700"
+                      title="Story Points"
+                    >
+                      {task.storyPoints} SP
+                    </span>
+                  )}
+                  {task.priority && PRIORITY_CONFIG[task.priority] && (
+                    <span
+                      className={`text-xs font-bold ${PRIORITY_CONFIG[task.priority].className}`}
+                      title={task.priority}
+                    >
+                      {PRIORITY_CONFIG[task.priority].symbol}
+                    </span>
+                  )}
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -327,6 +350,15 @@ const Dashboard = () => {
 
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set())
   const [bulkMoveTarget, setBulkMoveTarget] = useState<string>('')
+
+  // Drag-to-delete state
+  const [isDragging, setIsDragging] = useState(false)
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<{
+    id: string
+    title: string
+    sourceCol: string
+  } | null>(null)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
 
   const toggleTaskSelection = useCallback((taskId: string) => {
     setSelectedTaskIds((prev) => {
@@ -533,10 +565,25 @@ const Dashboard = () => {
     [board, toast],
   )
 
+  const onDragStart = useCallback(() => setIsDragging(true), [])
+
   const onDragEnd = useCallback(
     (result: DropResult) => {
+      setIsDragging(false)
       const { source, destination, draggableId } = result
       if (!destination) return
+      if (destination.droppableId === '__delete__') {
+        const sourceCol = source.droppableId
+        const colKey = sourceCol as keyof Pick<
+          SprintBoardDto,
+          'toDo' | 'inProgress' | 'done'
+        >
+        const taskTitle =
+          board?.[colKey]?.find((t) => t.id === draggableId)?.title ?? ''
+        setPendingDeleteTask({ id: draggableId, title: taskTitle, sourceCol })
+        setDeleteConfirmOpen(true)
+        return
+      }
       if (
         source.droppableId === destination.droppableId &&
         source.index === destination.index
@@ -549,7 +596,7 @@ const Dashboard = () => {
         destination.index,
       )
     },
-    [handleMoveTask],
+    [handleMoveTask, board],
   )
 
   // Fetch teams when admin opens the create sprint modal
@@ -683,6 +730,8 @@ const Dashboard = () => {
     setEditOpen(true)
   }
 
+  useHotkeys('mod+m', () => handleBulkMove())
+
   const handleBulkMove = useCallback(async () => {
     if (!board || !bulkMoveTarget || selectedTaskIds.size === 0) return
     const newStatus = STATUS_MAP[bulkMoveTarget].value
@@ -740,6 +789,30 @@ const Dashboard = () => {
     }
   }, [board, bulkMoveTarget, selectedTaskIds, toast])
 
+  const handleConfirmDelete = useCallback(async () => {
+    if (!pendingDeleteTask || !board) return
+    const prev = { ...board }
+    const col = pendingDeleteTask.sourceCol as keyof Pick<
+      SprintBoardDto,
+      'toDo' | 'inProgress' | 'done'
+    >
+    setBoard({
+      ...board,
+      [col]: board[col].filter((t) => t.id !== pendingDeleteTask.id),
+    })
+    setDeleteConfirmOpen(false)
+    setPendingDeleteTask(null)
+    try {
+      await deleteTask(pendingDeleteTask.id)
+      getSprints()
+        .then(setSprints)
+        .catch(() => {})
+    } catch {
+      setBoard(prev)
+      toast({ variant: 'destructive', title: 'Failed to delete task' })
+    }
+  }, [pendingDeleteTask, board, toast])
+
   const handleAddTask = (statusKey: string) => {
     setCreateTaskColumn(statusKey)
     setCreateTaskOpen(true)
@@ -773,6 +846,17 @@ const Dashboard = () => {
   }
 
   const selectedSprint = sprints.find((s) => s.id === selectedSprintId)
+
+  const totalStoryPoints = board
+    ? [...board.toDo, ...board.inProgress, ...board.done].reduce(
+        (sum, t) => sum + (t.storyPoints ?? 0),
+        0,
+      )
+    : null
+
+  const completedStoryPoints = board
+    ? board.done.reduce((sum, t) => sum + (t.storyPoints ?? 0), 0)
+    : null
 
   return (
     <div className="flex flex-col h-full">
@@ -1118,6 +1202,27 @@ const Dashboard = () => {
           </span>
         </div>
       )}
+      {board && (
+        <div className="px-6 py-2 bg-secondary/60 border-b flex items-center gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <span className="text-sm font-medium text-foreground shrink-0">
+              {completedStoryPoints}/{totalStoryPoints} points completed (
+              {totalStoryPoints
+                ? Math.round((completedStoryPoints! / totalStoryPoints) * 100)
+                : 0}
+              %)
+            </span>
+            <Progress
+              value={
+                totalStoryPoints
+                  ? Math.round((completedStoryPoints! / totalStoryPoints) * 100)
+                  : 0
+              }
+              className="h-2 w-1/3"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Bulk move toolbar */}
       {selectedTaskIds.size > 0 && (
@@ -1185,7 +1290,7 @@ const Dashboard = () => {
             </p>
           </div>
         ) : (
-          <DragDropContext onDragEnd={onDragEnd}>
+          <DragDropContext onDragStart={onDragStart} onDragEnd={onDragEnd}>
             <div className="flex gap-4">
               {COLUMNS.map(({ key, statusKey }) => (
                 <BoardColumn
@@ -1202,6 +1307,32 @@ const Dashboard = () => {
                   onAddTask={() => handleAddTask(statusKey)}
                 />
               ))}
+            </div>
+            {/* Delete zone — visible only while dragging */}
+            <div
+              className={`mt-4 transition-all duration-200 ${
+                isDragging
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 -translate-y-2 pointer-events-none'
+              }`}
+            >
+              <Droppable droppableId="__delete__">
+                {(provided, snapshot) => (
+                  <div
+                    ref={provided.innerRef}
+                    {...provided.droppableProps}
+                    className={`flex items-center justify-center gap-2 rounded-lg border-2 border-dashed py-3 transition-colors ${
+                      snapshot.isDraggingOver
+                        ? 'border-red-400 bg-red-50 text-red-500'
+                        : 'border-muted-foreground/30 text-muted-foreground'
+                    }`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span className="text-sm font-medium">Drop to delete</span>
+                    {provided.placeholder}
+                  </div>
+                )}
+              </Droppable>
             </div>
           </DragDropContext>
         )}
@@ -1229,6 +1360,37 @@ const Dashboard = () => {
         onUpdated={handleTaskUpdated}
         onDeleted={handleTaskDeleted}
       />
+
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete task?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDeleteTask?.title
+                ? `"${pendingDeleteTask.title}" will be permanently deleted.`
+                : 'This task will be permanently deleted.'}{' '}
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() => {
+                setDeleteConfirmOpen(false)
+                setPendingDeleteTask(null)
+              }}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleConfirmDelete}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

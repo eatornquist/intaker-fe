@@ -81,6 +81,7 @@ export function TaskDetailDialog({
     assigneeId: '',
     priority: '',
     type: '',
+    storyPoints: '',
   })
 
   useEffect(() => {
@@ -99,6 +100,7 @@ export function TaskDetailDialog({
           assigneeId: t.assigneeId || '',
           priority: t.priority || '',
           type: t.type || '',
+          storyPoints: t.storyPoints != null ? String(t.storyPoints) : '',
         })
       })
       .catch((err) => {
@@ -123,6 +125,7 @@ export function TaskDetailDialog({
         assigneeId: form.assigneeId || null,
         priority: form.priority || null,
         type: form.type || null,
+        storyPoints: form.storyPoints ? Number(form.storyPoints) : null,
       })
       setTask(updated)
       setEditing(false)
@@ -277,6 +280,36 @@ export function TaskDetailDialog({
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-task-story-points">Story Points</Label>
+                <Select
+                  value={form.storyPoints || '__none__'}
+                  onValueChange={(val) =>
+                    setForm((f) => ({
+                      ...f,
+                      storyPoints: val === '__none__' ? '' : val,
+                    }))
+                  }
+                >
+                  <SelectTrigger id="edit-task-story-points">
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem
+                      value="__none__"
+                      className="text-muted-foreground italic"
+                    >
+                      — None —
+                    </SelectItem>
+                    <SelectSeparator />
+                    {[1, 2, 3, 5, 8, 13, 20].map((pts) => (
+                      <SelectItem key={pts} value={String(pts)}>
+                        {pts}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <DialogFooter>
               <Button
@@ -289,6 +322,8 @@ export function TaskDetailDialog({
                     assigneeId: task.assigneeId || '',
                     priority: task.priority || '',
                     type: task.type || '',
+                    storyPoints:
+                      task.storyPoints != null ? String(task.storyPoints) : '',
                   })
                 }}
                 disabled={saving}
@@ -378,6 +413,18 @@ export function TaskDetailDialog({
                   ) : (
                     <span className="text-muted-foreground italic">
                       Priority not set
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <p className="font-medium text-muted-foreground mb-1">
+                    Story Points
+                  </p>
+                  {task.storyPoints != null ? (
+                    <span>{task.storyPoints}</span>
+                  ) : (
+                    <span className="text-muted-foreground italic">
+                      Not set
                     </span>
                   )}
                 </div>
